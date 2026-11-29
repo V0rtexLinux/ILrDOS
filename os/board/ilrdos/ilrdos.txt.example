@@ -1,5 +1,5 @@
-# ILrDOS - configuração de rede (edite no Windows/Mac/Linux, partição BOOT do cartão SD)
-# Sem aspas. Rede 2,4 GHz (o Pi Zero 2 W não usa 5 GHz).
+# ILrDOS - configuração de rede (edite no Windows/Mac/Linux, partição "ILRDOS" do pendrive/SSD)
+# Sem aspas. Aceita redes 2,4 GHz e 5 GHz.
 WIFI_SSID=
 WIFI_PASS=
 WIFI_COUNTRY=BR

@@ -31,7 +31,7 @@ box() {
 	at "$3" "$2"; printf '+'; rep - "$_w"; printf '+'
 }
 
-ip_addr() { ip -4 -o addr show dev wlan0 2>/dev/null | awk '{print $4}' | head -n 1; }
+ip_addr() { ip -4 -o addr show dev "$(cat /run/ilrdos/wlan 2>/dev/null || echo wlan0)" 2>/dev/null | awk '{print $4}' | head -n 1; }
 
 size() {
 	set -- $(stty size 2>/dev/null)

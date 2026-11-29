@@ -14,16 +14,22 @@
 
 namespace ilrdos {
 
-// "auto" escolhe a primeira placa USB de áudio (no Pi Zero 2 W o HDMI é a placa 0, sem microfone).
+// "auto" escolhe a primeira placa USB de áudio (microfone/alto-falante USB). Sem placa USB (ex.: notebook),
+// usa a primeira placa que não seja só HDMI (no x86 costuma ser a "HDA Intel PCH", com microfone e alto-falante).
 inline std::string resolveAudioDevice(const std::string& configured) {
     if (configured != "auto") return configured;
+    std::string internal;
     std::ifstream cards("/proc/asound/cards");
     std::string line;
     while (std::getline(cards, line)) {
-        if (line.find("USB-Audio") == std::string::npos) continue;
-        try { return "plughw:" + std::to_string(std::stoi(line)) + ",0"; } catch (...) {}
+        const auto first = line.find_first_not_of(' ');   // só as linhas que começam com o número da placa
+        if (first == std::string::npos || line[first] < '0' || line[first] > '9') continue;
+        int number = -1;
+        try { number = std::stoi(line); } catch (...) { continue; }
+        if (line.find("USB-Audio") != std::string::npos) return "plughw:" + std::to_string(number) + ",0";
+        if (internal.empty() && line.find("HDMI") == std::string::npos) internal = "plughw:" + std::to_string(number) + ",0";
     }
-    return "default";
+    return internal.empty() ? "default" : internal;
 }
 
 #ifdef ILRDOS_HAVE_ALSA

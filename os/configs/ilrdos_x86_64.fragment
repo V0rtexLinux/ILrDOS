@@ -1,0 +1,66 @@
+# ILrDOS — fragmento aplicado sobre pc_x86_64_efi_defconfig do Buildroot (notebook x86_64, boot UEFI).
+# @BASE_...@ é substituído pelo valor que o defconfig base já usa.
+
+# Identidade e segurança
+BR2_TARGET_GENERIC_HOSTNAME="ilrdos"
+BR2_TARGET_GENERIC_ISSUE="ILrDOS"
+BR2_SYSTEM_DHCP=""
+
+# O defconfig do PC exige hash de todo download; os pacotes ilrdos-* baixam arquivos de fora (veja .hash)
+# BR2_DOWNLOAD_FORCE_CHECK_HASHES is not set
+
+# Raiz somente leitura (queda de energia/bateria não corrompe o pendrive/SSD)
+# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set
+BR2_TARGET_ROOTFS_EXT2_SIZE="512M"
+
+# Toolchain, overlay, kernel extra e imagem final (disco GPT: partição "boot" FAT32 + raiz ext4)
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ILRDOS_PATH)/board/ilrdos/overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="@BASE_POST_BUILD@ $(BR2_EXTERNAL_ILRDOS_PATH)/board/ilrdos/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_ILRDOS_PATH)/board/ilrdos/post-image.sh"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ILRDOS_PATH)/board/ilrdos/linux.fragment"
+
+# Wi-Fi: wpa_supplicant + udhcpc (o ConnMan do defconfig do PC sai; quem conecta é o S35ilrdos-wifi)
+# BR2_PACKAGE_CONNMAN is not set
+# BR2_PACKAGE_CONNMAN_WIFI is not set
+# BR2_PACKAGE_CONNMAN_CLIENT is not set
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
+BR2_PACKAGE_WIRELESS_REGDB=y
+
+# Firmware de Wi-Fi comum em notebooks (VAIO usa Intel na maioria; Realtek/MediaTek/Qualcomm por garantia)
+BR2_PACKAGE_LINUX_FIRMWARE=y
+BR2_PACKAGE_LINUX_FIRMWARE_IWLWIFI_9XXX=y
+BR2_PACKAGE_LINUX_FIRMWARE_IWLWIFI_22000=y
+BR2_PACKAGE_LINUX_FIRMWARE_IWLWIFI_22260=y
+BR2_PACKAGE_LINUX_FIRMWARE_IWLWIFI_6E=y
+BR2_PACKAGE_LINUX_FIRMWARE_IWLWIFI_7=y
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88=y
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW89=y
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7921=y
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7922=y
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_11K_WCN6855=y
+BR2_PACKAGE_LINUX_FIRMWARE_QUALCOMM_6174=y
+
+# Visão: OpenCV com DNN (YuNet) e câmera V4L2 (webcam interna UVC do notebook ou USB)
+BR2_PACKAGE_OPENSSL=y
+BR2_PACKAGE_OPENCV4=y
+BR2_PACKAGE_OPENCV4_LIB_DNN=y
+BR2_PACKAGE_OPENCV4_LIB_IMGPROC=y
+BR2_PACKAGE_OPENCV4_LIB_IMGCODECS=y
+BR2_PACKAGE_OPENCV4_LIB_OBJDETECT=y
+BR2_PACKAGE_OPENCV4_LIB_VIDEOIO=y
+BR2_PACKAGE_OPENCV4_WITH_JPEG=y
+BR2_PACKAGE_OPENCV4_WITH_V4L=y
+
+# Voz: ALSA (áudio), espeak (voz de reserva) e libvosk (reconhecimento, pacote ilrdos-vosk)
+BR2_PACKAGE_ALSA_LIB=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ESPEAK=y
+BR2_PACKAGE_ILRDOS_VOSK=y
+
+# O runtime do robô
+BR2_PACKAGE_ILRDOS=y
+source "$BR2_EXTERNAL_ILRDOS_PATH/package/ilrdos/Config.in"
+source "$BR2_EXTERNAL_ILRDOS_PATH/package/ilrdos-vosk/Config.in"

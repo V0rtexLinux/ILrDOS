@@ -1,20 +1,31 @@
 #!/bin/sh
-# ILrDOS: conecta ao Wi-Fi usando /boot/ilrdos.txt (WIFI_SSID, WIFI_PASS, WIFI_COUNTRY).
+# ILrDOS: conecta ao Wi-Fi usando /boot/ilrdos.txt (WIFI_SSID, WIFI_PASS, WIFI_COUNTRY). Aceita 2,4 e 5 GHz.
 CONF=/boot/ilrdos.txt
 RUN=/run/ilrdos
 
 get() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tr -d '\r' | head -n 1; }
 
+# Primeira interface sem fio (wlan0 com net.ifnames=0; outro nome se o cmdline mudar)
+find_wlan() {
+	for d in /sys/class/net/*/wireless; do
+		[ -d "$d" ] && { basename "$(dirname "$d")"; return 0; }
+	done
+	return 1
+}
+
 connect() {
-	modprobe brcmfmac 2>/dev/null
-	i=0
-	while [ ! -d /sys/class/net/wlan0 ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
-	[ -d /sys/class/net/wlan0 ] || { echo "ilrdos-wifi: wlan0 não apareceu"; return 1; }
+	mkdir -p "$RUN"; chmod 700 "$RUN"
+	# interruptor de rádio do notebook (rfkill por software) liberado
+	for f in /sys/class/rfkill/*/soft; do [ -w "$f" ] && echo 0 > "$f"; done 2>/dev/null
+
+	IF=""; i=0
+	while [ -z "$IF" ] && [ "$i" -lt 40 ]; do IF=$(find_wlan) || { sleep 1; i=$((i + 1)); }; done
+	[ -n "$IF" ] || { echo "ilrdos-wifi: nenhuma placa Wi-Fi apareceu (driver/firmware não suportado?)"; return 1; }
+	echo "$IF" > "$RUN/wlan"
 
 	SSID=$(get WIFI_SSID); PASS=$(get WIFI_PASS); COUNTRY=$(get WIFI_COUNTRY)
 	[ -n "$SSID" ] || { echo "ilrdos-wifi: defina WIFI_SSID em ilrdos.txt (partição BOOT)"; return 0; }
 
-	mkdir -p "$RUN"; chmod 700 "$RUN"
 	( umask 077
 	  {
 		echo "ctrl_interface=$RUN/wpa"
@@ -26,9 +37,9 @@ connect() {
 		fi
 	  } > "$RUN/wpa.conf" ) || { echo "ilrdos-wifi: senha inválida (8 a 63 caracteres)"; return 1; }
 
-	ip link set wlan0 up 2>/dev/null || ifconfig wlan0 up
-	wpa_supplicant -B -i wlan0 -c "$RUN/wpa.conf" -P "$RUN/wpa.pid"
-	udhcpc -i wlan0 -b -x hostname:ilrdos -p "$RUN/udhcpc.pid" >/dev/null 2>&1
+	ip link set "$IF" up 2>/dev/null || ifconfig "$IF" up
+	wpa_supplicant -B -i "$IF" -c "$RUN/wpa.conf" -P "$RUN/wpa.pid"
+	udhcpc -i "$IF" -b -x hostname:ilrdos -p "$RUN/udhcpc.pid" >/dev/null 2>&1
 }
 
 case "$1" in

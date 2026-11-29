@@ -1,17 +1,19 @@
-# ILrDOS OS — imagem de sistema para Raspberry Pi Zero 2 W
+# ILrDOS OS — imagem de sistema para notebook x86_64 (VAIO), boot UEFI
 
-Em vez de instalar o ILrDOS sobre o Raspberry Pi OS, esta pasta gera uma **imagem de cartão SD própria**
-(Buildroot + kernel Linux da Raspberry Pi). O Pi liga direto no ILrDOS: sem desktop, sem login, sem apt.
+Esta pasta gera uma **imagem de disco própria** (Buildroot + kernel Linux 6.12) para gravar num pendrive/SSD e dar boot
+direto no ILrDOS no notebook: sem desktop, sem login, sem apt. (Antes era para Raspberry Pi Zero 2 W, aarch64.)
 
 ## O que a imagem faz
 
-- Kernel Linux 64-bit + firmware Wi-Fi do Zero 2 W + OpenCV (YuNet) + `ilrdosd` compilado para o Pi.
-- Raiz **somente leitura** (queda de energia não corrompe o cartão).
-- Primeira inicialização gera o token em `ilrdos-token` na partição **BOOT** (legível no PC com o cartão).
-- Wi-Fi vem de `ilrdos.txt` na partição BOOT (`WIFI_SSID`, `WIFI_PASS`, `WIFI_COUNTRY`), rede 2,4 GHz.
-- O DHCP anuncia o hostname `ilrdos`; o IP também aparece no console HDMI (terminal de dois painéis, vermelho sobre preto: status à esquerda, mensagens do sistema e logo à direita).
-- `ilrdosd` roda sob `respawn` do init na porta 4317, mesmo protocolo e mesmo `ILrDOS-Terminal.exe`.
-- Sem shell remoto. Para depurar com teclado + HDMI, acrescente `ilrdos.debug` ao `cmdline.txt` da partição BOOT.
+- Kernel Linux x86_64 UEFI + firmware Wi-Fi (Intel, Realtek, MediaTek, Qualcomm) + OpenCV (YuNet) + `ilrdosd`.
+- Disco GPT: partição **ILRDOS** (FAT, 64 MB: GRUB, kernel, token e configs, editável no Windows) + raiz ext4 **somente leitura**.
+- Primeira inicialização gera o token em `ilrdos-token` na partição ILRDOS.
+- Wi-Fi vem de `ilrdos.txt` (`WIFI_SSID`, `WIFI_PASS`, `WIFI_COUNTRY`), 2,4 ou 5 GHz; interface sempre `wlan0` (`net.ifnames=0`).
+- Webcam interna (UVC) ou USB; áudio: placa USB se existir, senão o HDA interno (microfone/alto-falante do notebook).
+- Sem GPIO no notebook: olho, alerta, motores e sensor de impacto ficam **simulados** (aviso no `dmesg`); câmera, voz, rede,
+  IoT, frota e portas seriais USB continuam reais.
+- Temperatura da CPU lida de `x86_pkg_temp`/`k10temp`/`coretemp`; limites do notebook: 90/97 °C (volta abaixo de 85 °C).
+- Console da tela em dois painéis, vermelho sobre preto. Depuração com teclado: segure/pressione ESC no GRUB e escolha a entrada de depuração.
 
 ## Autonomia (v1.1.0)
 
@@ -40,29 +42,26 @@ O `ilrdosd` também coordena **outros robôs** (aspiradores, esfregões, cortado
 Na BOOT fica `ilrdos-fleet.txt` (exemplo comentado em `board/ilrdos/ilrdos-fleet.txt.example`); sem o arquivo, a frota fica vazia
 e nada muda. Terminal: `fleet list|status [nome]|stop all|<robô|grupo> start|stop|pause|dock`.
 
-## Gerar a imagem (Linux, WSL2 ou Docker; ~15 GB livres; a primeira build leva horas)
+## Gerar a imagem (Linux, WSL2 ou Docker; ~20 GB livres; a primeira build leva horas)
 
 ```sh
 sudo apt install build-essential curl xz-utils unzip rsync cpio bc file patch perl python3 libncurses-dev
 ./os/build.sh
 ```
 
-Resultado em `~/ilrdos-os-build/dist/ILrDOS-1.0.0-pizero2w.img.xz`. Variáveis: `BUILDROOT_VERSION`
-(padrão 2026.08), `BASE_DEFCONFIG`, `ILRDOS_WORK`, `BUILDROOT_SHA256`.
+Resultado em `~/ilrdos-os-build/dist/ILrDOS-<versão>-x86_64.img.xz`. Variáveis: `BUILDROOT_VERSION`, `BASE_DEFCONFIG`
+(padrão `pc_x86_64_efi_defconfig`), `ILRDOS_WORK`, `BUILDROOT_SHA256`.
 
-## Gravar e usar
+## Gravar e usar no VAIO
 
-1. Grave o `.img.xz` com Raspberry Pi Imager (“Usar personalizado”) ou balenaEtcher.
-2. Abra a partição **BOOT** no PC e preencha `ilrdos.txt`.
-3. Coloque o cartão no Pi, ligue, espere ~1 min e leia o IP no HDMI (ou no roteador, host `ilrdos`).
-4. No PC: `ILrDOS-Terminal.exe <IP> 4317`; o token está em `ilrdos-token` na BOOT.
+1. Grave o `.img.xz` num pendrive com balenaEtcher (ou Rufus em modo DD).
+2. Abra a partição **ILRDOS** no PC e preencha `ilrdos.txt`.
+3. No VAIO, entre no menu de boot (F2 / botão ASSIST, varia por modelo), **desligue o Secure Boot**, modo UEFI, e boot pelo pendrive.
+4. Espere ~1 min e leia o IP na tela. No PC: `ILrDOS-Terminal.exe <IP> 4317`; o token está em `ilrdos-token` na partição ILRDOS.
 
 ## Estado
 
-A voz Python não é usada aqui: foi portada para C++ dentro do daemon.
-**Testado só em modo simulado (`tests/sim-test.sh`).** Ainda NÃO testados no hardware/na build do Buildroot: câmera/OpenCV,
-SFace, ALSA/Vosk, PWM dos motores, sonar, GPIO, remontagem da BOOT, hashes dos downloads (`ilrdos-vosk` não tem `.hash`) e
-a compatibilidade da libvosk pré-compilada com a toolchain.
-O daemon roda como root (sem queda de privilégio). A rede continua sem cifra; use só em rede privada.
-Estrutura: `configs/` (fragmento sobre o defconfig da Raspberry), `package/ilrdos/` (pacote Buildroot),
-`board/ilrdos/` (overlay do rootfs, scripts de build/boot).
+**Só o código foi testado (compila e sobe em modo simulado e sem GPIO).** A imagem x86_64 ainda NÃO foi construída nem testada
+em hardware: boot UEFI no VAIO, Wi-Fi do seu modelo, webcam, áudio (sem firmware SOF; o cmdline força o HDA clássico),
+libvosk x86_64 e o modelo Vosk (sem hash). O daemon roda como root e a rede não é cifrada: só em rede privada.
+Se o áudio interno não funcionar, use um microfone/alto-falante USB.

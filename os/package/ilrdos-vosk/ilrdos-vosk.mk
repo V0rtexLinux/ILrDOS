@@ -1,12 +1,17 @@
 ################################################################################
 #
-# ilrdos-vosk — libvosk pré-compilada + modelo PT-BR pequeno (Vosk, Apache-2.0)
+# ilrdos-vosk — libvosk pré-compilada (x86_64 ou aarch64) + modelo PT-BR pequeno (Vosk, Apache-2.0)
 #
 ################################################################################
 
 ILRDOS_VOSK_VERSION = 0.3.45
 ILRDOS_VOSK_SITE = https://github.com/alphacep/vosk-api/releases/download/v$(ILRDOS_VOSK_VERSION)
-ILRDOS_VOSK_SOURCE = vosk-linux-aarch64-$(ILRDOS_VOSK_VERSION).zip
+ifeq ($(BR2_x86_64),y)
+ILRDOS_VOSK_ARCH = x86_64
+else
+ILRDOS_VOSK_ARCH = aarch64
+endif
+ILRDOS_VOSK_SOURCE = vosk-linux-$(ILRDOS_VOSK_ARCH)-$(ILRDOS_VOSK_VERSION).zip
 ILRDOS_VOSK_EXTRA_DOWNLOADS = https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
 ILRDOS_VOSK_LICENSE = Apache-2.0
 ILRDOS_VOSK_INSTALL_STAGING = YES

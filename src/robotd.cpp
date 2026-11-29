@@ -368,7 +368,13 @@ int runServer(const Options& o) {
     cfg.load(o.configFile);
     const std::string token = loadToken(o.tokenFile);
 
-    RobotEye eye(o.gpioChip, o.eyePin, o.alertPin, o.simulate);
+    // PC/notebook (x86_64) não tem GPIO: olho, alerta, motores e sensor de impacto viram simulados; câmera, voz, rede,
+    // portas seriais (USB) e a frota continuam reais. No Pi, com o chip presente, nada muda.
+    const bool gpioSimulated = o.simulate || access(o.gpioChip.c_str(), F_OK) != 0;
+    if (gpioSimulated && !o.simulate)
+        std::cerr << "[ILrDOS] Sem " << o.gpioChip << " (computador sem GPIO): olho, alerta, motores e impacto simulados.\n";
+
+    RobotEye eye(o.gpioChip, o.eyePin, o.alertPin, gpioSimulated);
     RobotController robot(eye);
 
     // rostos
@@ -402,14 +408,14 @@ int runServer(const Options& o) {
     if (o.simulate && std::getenv("ILRDOS_SIM_MOTORS") != nullptr) {   // pinos fictícios para testar no PC
         dc.leftFwd = 1; dc.leftRev = 2; dc.rightFwd = 3; dc.rightRev = 4; dc.trig = 5; dc.echo = 6;
     }
-    DriveSystem drive(o.gpioChip, dc, o.simulate);
+    DriveSystem drive(o.gpioChip, dc, gpioSimulated);
 
     // Sensor de impacto do casco protetor
     ImpactSensor::Config ic;
     ic.sensorPin   = pinSetting(cfg, "IMPACT_SENSOR_PIN");
     ic.buzzerPin   = pinSetting(cfg, "IMPACT_BUZZER_PIN");
     ic.buzzerFreqHz = cfg.integer("IMPACT_BUZZER_FREQ_HZ", 900, 200, 3000);
-    ImpactSensor impact(o.gpioChip, ic, o.simulate);
+    ImpactSensor impact(o.gpioChip, ic, gpioSimulated);
     // Queda detectada → para os motores imediatamente, antes de bipar.
     impact.onImpact = [&] { drive.stop("impacto"); };
 
@@ -577,7 +583,7 @@ int runServer(const Options& o) {
 
     std::cout << kName << " " << kVersion << " pronto em " << o.bindAddress << ":" << o.port
               << " | autonomia " << (autonomyOn ? "ligada" : "desligada") << " (movimento " << motionName(motion) << ")"
-              << " | GPIO " << (o.simulate ? "simulado" : o.gpioChip) << " | " << conversation.status()
+              << " | GPIO " << (gpioSimulated ? "simulado" : o.gpioChip) << " | " << conversation.status()
               << " | token carregado.\n";
     std::cout.flush();
     g_listenFd = serverFd;

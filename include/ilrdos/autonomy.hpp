@@ -49,6 +49,9 @@ public:
           wifiStatePath_(envOr("ILRDOS_WIFI_STATE_FILE", "/sys/class/net/wlan0/operstate")),
           wifiRecovery_(envOr("ILRDOS_WIFI_RECOVERY", "/etc/init.d/S35ilrdos-wifi")),
           wifiGrace_(envSeconds("ILRDOS_WIFI_GRACE_SECONDS", 60)),
+          hotC_(envSeconds("ILRDOS_THERMAL_HOT_C", 80)),
+          critC_(std::max(envSeconds("ILRDOS_THERMAL_CRIT_C", 85), envSeconds("ILRDOS_THERMAL_HOT_C", 80) + 1)),
+          okC_(std::min(envSeconds("ILRDOS_THERMAL_OK_C", 75), envSeconds("ILRDOS_THERMAL_HOT_C", 80) - 1)),
           attentionPeriod_(std::max(10, envSeconds("ILRDOS_ATTENTION_SECONDS", 300))),
           roamPause_(std::max(5, envSeconds("ILRDOS_ROAM_SECONDS", 25))) {
         resetLocked(started_);
@@ -361,16 +364,16 @@ private:
                 Thermal next = thermal_;
                 switch (thermal_) {
                     case Thermal::Normal:
-                        if (tempC_ >= 85.0) next = Thermal::Critical;
-                        else if (tempC_ >= 80.0) next = Thermal::Hot;
+                        if (tempC_ >= critC_) next = Thermal::Critical;
+                        else if (tempC_ >= hotC_) next = Thermal::Hot;
                         break;
                     case Thermal::Hot:
-                        if (tempC_ >= 85.0) next = Thermal::Critical;
-                        else if (tempC_ < 75.0) next = Thermal::Normal;
+                        if (tempC_ >= critC_) next = Thermal::Critical;
+                        else if (tempC_ < okC_) next = Thermal::Normal;
                         break;
                     case Thermal::Critical:
-                        if (tempC_ < 75.0) next = Thermal::Normal;
-                        else if (tempC_ < 80.0) next = Thermal::Hot;
+                        if (tempC_ < okC_) next = Thermal::Normal;
+                        else if (tempC_ < hotC_) next = Thermal::Hot;
                         break;
                 }
                 if (next != thermal_) {
@@ -447,6 +450,7 @@ private:
     std::mt19937 rng_;
     std::string thermalPath_, wifiStatePath_, wifiRecovery_;
     int wifiGrace_{60};
+    int hotC_{80}, critC_{85}, okC_{75};   // Pi: 80/85/75 °C; x86 (run-daemon) sobe os limites
     int attentionPeriod_{300};
     int roamPause_{25};
 

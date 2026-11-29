@@ -13,7 +13,7 @@ cat >> "$TARGET_DIR/etc/inittab" <<'INITTAB'
 tty1::respawn:/usr/sbin/ilrdos-banner
 INITTAB
 
-chmod 0755 "$TARGET_DIR/etc/init.d/S10ilrdos-boot" \
+chmod 0755 "$TARGET_DIR/etc/init.d/S15ilrdos-boot" \
            "$TARGET_DIR/etc/init.d/S35ilrdos-wifi" \
            "$TARGET_DIR/usr/libexec/ilrdos/run-daemon" \
            "$TARGET_DIR/usr/sbin/ilrdos-banner"
