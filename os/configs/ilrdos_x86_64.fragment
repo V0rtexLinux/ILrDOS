@@ -60,6 +60,10 @@ BR2_PACKAGE_ALSA_UTILS_AMIXER=y
 BR2_PACKAGE_ESPEAK=y
 BR2_PACKAGE_ILRDOS_VOSK=y
 
+# GPIO por USB sem driver no kernel: FT232H (libftdi1) e CH341A (libusb)
+BR2_PACKAGE_LIBUSB=y
+BR2_PACKAGE_LIBFTDI1=y
+
 # O runtime do robô
 BR2_PACKAGE_ILRDOS=y
 source "$BR2_EXTERNAL_ILRDOS_PATH/package/ilrdos/Config.in"

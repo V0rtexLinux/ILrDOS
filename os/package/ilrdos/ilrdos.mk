@@ -9,10 +9,10 @@ ILRDOS_SITE = $(BR2_EXTERNAL_ILRDOS_PATH)/..
 ILRDOS_SITE_METHOD = local
 ILRDOS_LICENSE = MIT
 ILRDOS_LICENSE_FILES = LICENSE
-ILRDOS_DEPENDENCIES = host-pkgconf openssl opencv4 alsa-lib
+ILRDOS_DEPENDENCIES = host-pkgconf openssl opencv4 alsa-lib libusb libftdi1
 
 ILRDOS_CXXFLAGS = -I$(@D)/include -std=c++20 -O2 -Wall -Wextra -fstack-protector-strong \
-	-pthread -DILRDOS_HAVE_OPENCV=1 -DILRDOS_HAVE_ALSA=1
+	-pthread -DILRDOS_HAVE_OPENCV=1 -DILRDOS_HAVE_ALSA=1 -DILRDOS_HAVE_USBGPIO=1
 
 ifeq ($(BR2_PACKAGE_ILRDOS_VOSK),y)
 ILRDOS_DEPENDENCIES += ilrdos-vosk
@@ -23,10 +23,10 @@ endif
 define ILRDOS_BUILD_CMDS
 	mkdir -p $(@D)/build
 	$(TARGET_CXX) $(TARGET_CXXFLAGS) $(ILRDOS_CXXFLAGS) \
-		$$($(PKG_CONFIG_HOST_BINARY) --cflags opencv4) \
+		$$($(PKG_CONFIG_HOST_BINARY) --cflags opencv4 libusb-1.0 libftdi1) \
 		$(@D)/src/robotd.cpp \
 		$(TARGET_LDFLAGS) -lcrypto -lasound $(ILRDOS_VOSK_LIBS) \
-		$$($(PKG_CONFIG_HOST_BINARY) --libs opencv4) \
+		$$($(PKG_CONFIG_HOST_BINARY) --libs opencv4 libusb-1.0 libftdi1) \
 		-o $(@D)/build/ilrdosd
 endef
 

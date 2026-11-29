@@ -19,11 +19,15 @@ fi
 # CPU de notebook trabalha mais quente que a do Pi: reduz a visão em 90 °C, pausa em 97 °C, volta abaixo de 85 °C
 export ILRDOS_THERMAL_HOT_C=${ILRDOS_THERMAL_HOT_C:-90} ILRDOS_THERMAL_CRIT_C=${ILRDOS_THERMAL_CRIT_C:-97} ILRDOS_THERMAL_OK_C=${ILRDOS_THERMAL_OK_C:-85}
 
+# GPIO: GPIO_CHIP em ilrdos-robot.txt = auto (padrão) | ft232h | ch341 | /dev/gpiochipN
+GPIO_CHIP=$(sed -n 's/^GPIO_CHIP=//p' /boot/ilrdos-robot.txt 2>/dev/null | head -n1 | tr -d '\r \t')
+case "$GPIO_CHIP" in auto|ft232h|ch341|/dev/gpiochip[0-9]*) ;; *) GPIO_CHIP=auto ;; esac
+
 # Câmera: a webcam interna costuma ser /dev/video0 (índice 0); notebooks expõem também um nó de metadados
 # (video1), que o OpenCV ignora. Sem GPIO no notebook o daemon simula olho/alerta/motores sozinho.
 /usr/sbin/ilrdosd --bind 0.0.0.0 --port 4317 \
 	--token-file /boot/ilrdos-token --config /boot/ilrdos-robot.txt \
-	--gpio-chip /dev/gpiochip0 --eye-pin 18 --alert-pin 23 \
+	--gpio-chip "$GPIO_CHIP" --eye-pin 18 --alert-pin 23 \
 	--vision-model /usr/share/ilrdos/models/face_detection_yunet_2023mar.onnx \
 	--camera-index 0 >/dev/kmsg 2>&1
 sleep 3

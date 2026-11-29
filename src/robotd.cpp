@@ -385,7 +385,7 @@ int pinSetting(const Settings& cfg, const char* key) { return cfg.integer(key, -
 int runServer(const Options& opts) {
     Options o = opts;
     // GPIO: "auto" (ou o chip padrão ausente) procura uma placa USB->GPIO; senão segue simulado.
-    if (o.gpioChip == "auto" || access(o.gpioChip.c_str(), F_OK) != 0) {
+    if (o.gpioChip == "auto" || (!isUsbGpioChip(o.gpioChip) && access(o.gpioChip.c_str(), F_OK) != 0)) {
         const std::string usb = findUsbGpioChip();
         if (!usb.empty()) {
             std::cerr << "[ILrDOS] Placa USB->GPIO encontrada: " << usb << ".\n";
@@ -399,7 +399,7 @@ int runServer(const Options& opts) {
 
     // PC/notebook (x86_64) não tem GPIO: olho, alerta, motores e sensor de impacto viram simulados; câmera, voz, rede,
     // portas seriais (USB) e a frota continuam reais. No Pi, com o chip presente, nada muda.
-    const bool gpioSimulated = o.simulate || access(o.gpioChip.c_str(), F_OK) != 0;
+    const bool gpioSimulated = o.simulate || (!isUsbGpioChip(o.gpioChip) && access(o.gpioChip.c_str(), F_OK) != 0);
     if (gpioSimulated && !o.simulate)
         std::cerr << "[ILrDOS] Sem " << o.gpioChip << " (computador sem GPIO): olho, alerta, motores e impacto simulados.\n";
 

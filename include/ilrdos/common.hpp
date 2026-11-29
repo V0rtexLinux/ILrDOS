@@ -3,6 +3,7 @@
 
 #include <fcntl.h>
 #include <linux/gpio.h>
+#include <ilrdos/usbgpio.hpp>
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
@@ -262,7 +263,24 @@ private:
 
 // ---------------------------------------------------------------- GPIO (uAPI v1)
 
+// Fds fictícios para placas USB sem driver de GPIO no kernel (backend em usbgpio.hpp).
+constexpr int kUsbGpioFt232h = -2;
+constexpr int kUsbGpioCh341 = -3;
+inline bool isUsbGpioChip(const std::string& path) { return path == "ft232h" || path == "ch341"; }
+
 inline int openGpioChip(const std::string& path) {
+    if (isUsbGpioChip(path)) {
+#ifdef ILRDOS_HAVE_USBGPIO
+        auto& backend = usbGpioBackend();
+        if (!backend) {
+            if (path == "ft232h") backend = std::make_shared<Ft232hGpio>();
+            else backend = std::make_shared<Ch341Gpio>();
+        }
+        return path == "ft232h" ? kUsbGpioFt232h : kUsbGpioCh341;
+#else
+        throw std::runtime_error("Esta build não tem suporte a " + path + " (compile com -DILRDOS_HAVE_USBGPIO).");
+#endif
+    }
     const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
         throw std::runtime_error("Não foi possível abrir " + path +
@@ -274,6 +292,16 @@ inline int openGpioChip(const std::string& path) {
 class GpioOutput {
 public:
     GpioOutput(int chipFd, unsigned int offset, const char* label) : label_(label) {
+        if (chipFd <= kUsbGpioFt232h) {
+#ifdef ILRDOS_HAVE_USBGPIO
+            usbLine_ = static_cast<int>(offset);
+            if (!usbGpioBackend() || !usbGpioBackend()->setOutput(offset, false))
+                throw std::runtime_error("Não foi possível usar a linha " + std::to_string(offset) + " (" + label + ") da placa USB.");
+            return;
+#else
+            throw std::runtime_error("sem suporte a GPIO por USB nesta build");
+#endif
+        }
         gpiohandle_request request{};
         request.lineoffsets[0] = offset;
         request.flags = GPIOHANDLE_REQUEST_OUTPUT;
@@ -288,6 +316,9 @@ public:
     }
 
     ~GpioOutput() {
+#ifdef ILRDOS_HAVE_USBGPIO
+        if (usbLine_ >= 0 && usbGpioBackend()) { usbGpioBackend()->setOutput(static_cast<unsigned>(usbLine_), false); return; }
+#endif
         if (fd_ >= 0) {
             set(false);
             close(fd_);
@@ -297,6 +328,13 @@ public:
     GpioOutput& operator=(const GpioOutput&) = delete;
 
     void set(bool high) const {
+#ifdef ILRDOS_HAVE_USBGPIO
+        if (usbLine_ >= 0) {
+            if (!usbGpioBackend() || !usbGpioBackend()->setOutput(static_cast<unsigned>(usbLine_), high))
+                std::cerr << "[ILrDOS] Aviso: falha ao atualizar " << label_ << " GPIO (USB).\n";
+            return;
+        }
+#endif
         gpiohandle_data values{};
         values.values[0] = high ? 1 : 0;
         if (ioctl(fd_, GPIOHANDLE_SET_LINE_VALUES_IOCTL, &values) < 0) {
@@ -306,6 +344,7 @@ public:
 
 private:
     int fd_{-1};
+    int usbLine_{-1};
     std::string label_;
 };
 
@@ -314,6 +353,16 @@ private:
 class GpioInput {
 public:
     GpioInput(int chipFd, unsigned int offset, const char* label) {
+        if (chipFd <= kUsbGpioFt232h) {
+#ifdef ILRDOS_HAVE_USBGPIO
+            usbLine_ = static_cast<int>(offset);
+            if (!usbGpioBackend() || !usbGpioBackend()->setInput(offset))
+                throw std::runtime_error("Não foi possível usar a linha " + std::to_string(offset) + " (" + label + ") da placa USB.");
+            return;
+#else
+            throw std::runtime_error("sem suporte a GPIO por USB nesta build");
+#endif
+        }
         gpiohandle_request request{};
         request.lineoffsets[0] = offset;
         request.flags = GPIOHANDLE_REQUEST_INPUT;
@@ -329,6 +378,9 @@ public:
     GpioInput& operator=(const GpioInput&) = delete;
 
     std::optional<bool> get() const {
+#ifdef ILRDOS_HAVE_USBGPIO
+        if (usbLine_ >= 0) return usbGpioBackend() ? usbGpioBackend()->get(static_cast<unsigned>(usbLine_)) : std::nullopt;
+#endif
         gpiohandle_data values{};
         if (ioctl(fd_, GPIOHANDLE_GET_LINE_VALUES_IOCTL, &values) < 0) return std::nullopt;
         return values.values[0] != 0;
@@ -336,12 +388,15 @@ public:
 
 private:
     int fd_{-1};
+    int usbLine_{-1};
 };
 
 // Entrada com eventos de borda e timestamp do kernel (usada pelo sonar).
 class GpioEdgeInput {
 public:
     GpioEdgeInput(int chipFd, unsigned int offset, const char* label) {
+        if (chipFd <= kUsbGpioFt232h)
+            throw std::runtime_error("Eventos de borda (sonar) não funcionam por placa USB: a latência é alta demais.");
         gpioevent_request request{};
         request.lineoffset = offset;
         request.handleflags = GPIOHANDLE_REQUEST_INPUT;

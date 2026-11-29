@@ -52,8 +52,13 @@ O VAIO não tem GPIO, então o ILrDOS usa USB para falar com o hardware:
 - **Placa USB→GPIO:** CP2112 e MCP2221A viram `/dev/gpiochipN` (e `/dev/i2c-N`). Ao iniciar, o `ilrdosd` procura esse chip
   sozinho (`--gpio-chip auto`, o padrão) e então olho, alerta, motores, sonar e sensor de impacto passam a ser reais, usando
   os números de pino da placa nas chaves `MOTOR_*`, `SONAR_*` etc. Sem placa, continua simulado. Para forçar: `--gpio-chip /dev/gpiochip1`.
+- **FT232H e CH341A (sem driver de GPIO no kernel):** o `ilrdosd` fala com eles direto por USB (libftdi1/libusb). Ligue com
+  `GPIO_CHIP=ft232h` ou `GPIO_CHIP=ch341` em `ilrdos-robot.txt` (nunca em `auto`, para não tomar um FT232H que você use como serial).
+  FT232H: linhas 0-7 = ADBUS0-7 (o `/dev/ttyUSB` dele some enquanto o ILrDOS o usa). CH341A (ID `1a86:5512`; o CH340 `1a86:7523`
+  é só serial): linhas 0-5 = D0-D5, 6-7 só entrada. Cada operação custa ~1 ms de USB: serve para olho, alerta, ponte H e
+  sensores lentos; o **sonar HC-SR04 e o sensor de impacto (eventos de borda) não funcionam** por esses dois.
 - Cuidado: essas placas são 3,3 V e têm poucos pinos (CP2112: 8). Motores precisam de ponte H externa, nunca direto no pino.
-- Não testado em hardware.
+- Compila e falha com mensagem clara sem a placa; **a leitura de pinos do CH341A e o FT232H nunca foram testados em hardware**.
 
 ## Gerar a imagem (Linux, WSL2 ou Docker; ~20 GB livres; a primeira build leva horas)
 
