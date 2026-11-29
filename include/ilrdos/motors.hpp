@@ -419,6 +419,16 @@ private:
             if (input) input >> value;
             return value;
         }
+#ifdef ILRDOS_HAVE_USBGPIO
+        if (chipFd_ <= kUsbGpioFt232h) {   // placa USB: a placa mede o pulso (rajada), não o kernel
+            if (!usbGpioBackend()) return std::nullopt;
+            const auto us = usbGpioBackend()->pulseWidthUs(static_cast<unsigned>(cfg_.trig), static_cast<unsigned>(cfg_.echo), 24000);
+            if (!us) return std::nullopt;
+            const double usbCm = *us / 58.0;
+            if (usbCm < 2.0 || usbCm > 400.0) return std::nullopt;
+            return usbCm;
+        }
+#endif
         echo_->drain();
         trig_->set(true);
         std::this_thread::sleep_for(std::chrono::microseconds(15));

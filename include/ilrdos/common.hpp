@@ -395,8 +395,16 @@ private:
 class GpioEdgeInput {
 public:
     GpioEdgeInput(int chipFd, unsigned int offset, const char* label) {
-        if (chipFd <= kUsbGpioFt232h)
-            throw std::runtime_error("Eventos de borda (sonar) não funcionam por placa USB: a latência é alta demais.");
+        if (chipFd <= kUsbGpioFt232h) {   // placa USB: sem eventos do kernel, simula por leitura rápida (serve p/ impacto)
+#ifdef ILRDOS_HAVE_USBGPIO
+            usbLine_ = static_cast<int>(offset);
+            if (!usbGpioBackend() || !usbGpioBackend()->setInput(offset))
+                throw std::runtime_error("Não foi possível usar a linha " + std::to_string(offset) + " (" + label + ") da placa USB.");
+            return;
+#else
+            throw std::runtime_error("sem suporte a GPIO por USB nesta build");
+#endif
+        }
         gpioevent_request request{};
         request.lineoffset = offset;
         request.handleflags = GPIOHANDLE_REQUEST_INPUT;
@@ -413,6 +421,9 @@ public:
     GpioEdgeInput& operator=(const GpioEdgeInput&) = delete;
 
     void drain() const {
+#ifdef ILRDOS_HAVE_USBGPIO
+        if (usbLine_ >= 0) { usbLast_ = usbGpioBackend() ? usbGpioBackend()->get(static_cast<unsigned>(usbLine_)) : std::nullopt; return; }
+#endif
         pollfd p{fd_, POLLIN, 0};
         gpioevent_data event{};
         while (poll(&p, 1, 0) > 0 && read(fd_, &event, sizeof(event)) == static_cast<ssize_t>(sizeof(event))) {}
@@ -420,6 +431,24 @@ public:
 
     // Espera uma borda; devolve (id, timestamp ns) ou nullopt no timeout.
     std::optional<std::pair<unsigned, std::uint64_t>> wait(int timeoutMs) const {
+#ifdef ILRDOS_HAVE_USBGPIO
+        if (usbLine_ >= 0) {   // leitura em laço (~1 ms por leitura USB); pulsos mais curtos que isso podem passar batido
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+            while (std::chrono::steady_clock::now() < deadline) {
+                const auto now = usbGpioBackend() ? usbGpioBackend()->get(static_cast<unsigned>(usbLine_)) : std::nullopt;
+                if (now && usbLast_ && *now != *usbLast_) {
+                    usbLast_ = now;
+                    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+                    return std::make_pair(static_cast<unsigned>(*now ? GPIOEVENT_EVENT_RISING_EDGE : GPIOEVENT_EVENT_FALLING_EDGE),
+                                          static_cast<std::uint64_t>(ns));
+                }
+                if (now) usbLast_ = now;
+                std::this_thread::sleep_for(std::chrono::microseconds(300));
+            }
+            return std::nullopt;
+        }
+#endif
         pollfd p{fd_, POLLIN, 0};
         if (poll(&p, 1, timeoutMs) <= 0) return std::nullopt;
         gpioevent_data event{};
@@ -429,6 +458,8 @@ public:
 
 private:
     int fd_{-1};
+    int usbLine_{-1};
+    mutable std::optional<bool> usbLast_;
 };
 
 }  // namespace ilrdos

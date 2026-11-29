@@ -55,10 +55,16 @@ O VAIO não tem GPIO, então o ILrDOS usa USB para falar com o hardware:
 - **FT232H e CH341A (sem driver de GPIO no kernel):** o `ilrdosd` fala com eles direto por USB (libftdi1/libusb). Ligue com
   `GPIO_CHIP=ft232h` ou `GPIO_CHIP=ch341` em `ilrdos-robot.txt` (nunca em `auto`, para não tomar um FT232H que você use como serial).
   FT232H: linhas 0-7 = ADBUS0-7 (o `/dev/ttyUSB` dele some enquanto o ILrDOS o usa). CH341A (ID `1a86:5512`; o CH340 `1a86:7523`
-  é só serial): linhas 0-5 = D0-D5, 6-7 só entrada. Cada operação custa ~1 ms de USB: serve para olho, alerta, ponte H e
-  sensores lentos; o **sonar HC-SR04 e o sensor de impacto (eventos de borda) não funcionam** por esses dois.
+  é só serial): linhas 0-5 = D0-D5, 6-7 só entrada.
+  - **Sonar HC-SR04:** a placa mede o eco sozinha. FT232H: rajada em bit-bang (cada byte é uma amostra no relógio da placa).
+    CH341A: fluxo de comandos com atraso interno. O período de amostragem é calibrado na primeira medição. Alcance ~4 m;
+    TRIG precisa estar numa linha de saída, ECHO pode ser qualquer linha (com divisor 5 V→3,3 V). Enquanto uma medição roda
+    (~20 ms) as demais linhas ficam sem atualização, então os motores dão um solavanco curto a cada leitura.
+  - **Sensor de impacto:** lido em laço rápido (~1 ms por leitura USB). Módulos com comparador (SW-420) seguram o pulso por
+    alguns ms e funcionam; um contato mais curto que isso pode passar batido. O tom do buzzer também é limitado pela latência.
+  - Cada operação normal custa ~1 ms de USB: bom para olho, alerta, ponte H e sensores lentos; PWM de motor fica grosseiro.
 - Cuidado: essas placas são 3,3 V e têm poucos pinos (CP2112: 8). Motores precisam de ponte H externa, nunca direto no pino.
-- Compila e falha com mensagem clara sem a placa; **a leitura de pinos do CH341A e o FT232H nunca foram testados em hardware**.
+- Compila e falha com mensagem clara sem a placa; **o FT232H, o CH341A (leitura de pinos e fluxo UIO) e a calibração do sonar nunca foram testados em hardware**.
 
 ## Gerar a imagem (Linux, WSL2 ou Docker; ~20 GB livres; a primeira build leva horas)
 

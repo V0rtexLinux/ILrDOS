@@ -9,7 +9,7 @@ OLLAMA_MODEL=qwen2.5:7b-instruct
 SEND_NAMES_TO_LLM=1           # 0 = o PC nunca recebe os nomes das pessoas reconhecidas
 
 # ---- GPIO do notebook: auto (padrão: placa CP2112/MCP2221 se houver, senão simulado) | ft232h | ch341 | /dev/gpiochipN
-# ft232h: linhas 0-7 = ADBUS0-7. ch341: linhas 0-5 = D0-D5, 6-7 só entrada. Sem sonar nesses dois (latência USB).
+# ft232h: linhas 0-7 = ADBUS0-7. ch341: linhas 0-5 = D0-D5, 6-7 só entrada. Sonar e impacto funcionam (medição pela própria placa / leitura rápida); veja o README.
 # GPIO_CHIP=auto
 
 # ---- Locomoção (pinos BCM). Ponte H tipo L298N/DRV8833. Deixe vazio se não tiver rodas.
