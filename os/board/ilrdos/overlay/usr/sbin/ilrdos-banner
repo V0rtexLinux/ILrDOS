@@ -1,35 +1,157 @@
 #!/bin/sh
-# Console HDMI do ILrDOS (vermelho sobre preto). Não há login: o robô não tem shell.
+# Console HDMI do ILrDOS: terminal vermelho sobre preto em dois painéis
+# (boas-vindas + prompt à esquerda, mensagens do sistema e logo à direita).
+# Não há login: o robô não tem shell.
 # Para depurar com teclado, adicione "ilrdos.debug" ao cmdline.txt da partição BOOT.
 if grep -q 'ilrdos.debug' /proc/cmdline; then
 	printf '\033[0m'
 	exec /bin/sh
 fi
 
-ip_addr() {
-	ip -4 -o addr show dev wlan0 2>/dev/null | awk '{print $4}' | head -n 1
+LOGO=${ILRDOS_LOGO:-/usr/share/ilrdos/logo.txt}
+VERSION=$(cat /etc/ilrdos-release 2>/dev/null)
+RED='\033[0;31m'
+HI='\033[1;31m'
+NORM='\033[0;31m'
+
+at()  { printf '\033[%d;%dH' "$1" "$2"; }
+rep() { [ "$2" -gt 0 ] && printf "%${2}s" '' | tr ' ' "$1"; }
+fit() { printf "%-${2}.${2}s" "$1"; }
+
+# box linha_topo col_esq linha_base col_dir
+box() {
+	_w=$(($4 - $2 - 1))
+	at "$1" "$2"; printf '+'; rep - "$_w"; printf '+'
+	_r=$(($1 + 1))
+	while [ "$_r" -lt "$3" ]; do
+		at "$_r" "$2"; printf '|'
+		at "$_r" "$4"; printf '|'
+		_r=$((_r + 1))
+	done
+	at "$3" "$2"; printf '+'; rep - "$_w"; printf '+'
 }
 
-while :; do
+ip_addr() { ip -4 -o addr show dev wlan0 2>/dev/null | awk '{print $4}' | head -n 1; }
+
+size() {
+	set -- $(stty size 2>/dev/null)
+	ROWS=${ILRDOS_ROWS:-${1:-25}}
+	COLS=${ILRDOS_COLS:-${2:-80}}
+}
+
+draw_frame() {
+	printf '\033[?25l\033[?7l\033[40m'
+	printf "$RED"'\033[2J'
+	LW=$((COLS * 46 / 100))          # coluna direita do painel esquerdo
+	RX=$((LW + 2))                   # coluna esquerda dos painéis da direita
+	RTB=$((ROWS * 52 / 100))         # linha de baixo do painel de mensagens
+	box 2 2 $((ROWS - 1)) "$LW"
+	box 2 "$RX" "$RTB" $((COLS - 1))
+	at 4 4; printf "$HI"'Welcome to ILrDOS Terminal v%s' "${VERSION:-?}"; printf "$NORM"
+	# logo no painel de baixo à direita, se couber
+	if [ -r "$LOGO" ]; then
+		_lh=$(wc -l < "$LOGO")
+		_lw=$(awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }' "$LOGO")
+		_aw=$((COLS - RX))
+		_ah=$((ROWS - RTB - 1))
+		if [ "$_lh" -le "$_ah" ] && [ "$_lw" -le "$_aw" ]; then
+			_r=$((RTB + 1 + (_ah - _lh) / 2))
+			_c=$((RX + (_aw - _lw) / 2))
+			while IFS= read -r _l; do
+				at "$_r" "$_c"; printf '%s' "$_l"
+				_r=$((_r + 1))
+			done < "$LOGO"
+		fi
+	fi
+}
+
+draw_status() {
 	IP=$(ip_addr)
-	if pidof ilrdosd >/dev/null 2>&1; then DAEMON="ativo"; else DAEMON="parado"; fi
-	printf '\033[?25l\033[40;31m\033[2J\033[H'
-	cat <<BANNER
+	if pidof ilrdosd >/dev/null 2>&1; then DAEMON=ativo; else DAEMON=parado; fi
+	_w=$((LW - 6))
+	at 6  4; fit "rede:    ${IP:-sem conexao (confira ilrdos.txt na particao BOOT)}" "$_w"
+	at 7  4; fit "daemon:  $DAEMON" "$_w"
+	at 8  4; fit "console: porta 4317 (aplicativo ILrDOS-Terminal)" "$_w"
+	at 9  4; fit "token:   arquivo ilrdos-token na particao BOOT" "$_w"
+	at 10 4; fit "config:  ilrdos-robot/iot/fleet.txt (BOOT)" "$_w"
+}
 
-   ___ _      ___  ___  ___
-  |_ _| |    | _ \|   \/ __|
-   | || |__  |   /| |) \__ \\
-  |___|____| |_|_\|___/|___/
+draw_prompt() { # $1 = 1 mostra o cursor, 0 apaga
+	at $((ROWS - 3)) 4
+	printf "$HI"'>>> '
+	if [ "$1" = 1 ]; then printf '\033[7m \033[0m'; else printf ' '; fi
+	printf "$NORM"
+}
 
-  Intelligent Lifeform robot Disk Operating System
-  versão $(cat /etc/ilrdos-release 2>/dev/null)
+draw_messages() { # $1 = buffer com uma mensagem por linha
+	_h=$((RTB - 3))
+	_w=$((COLS - RX - 3))
+	_r=0
+	printf '%s\n' "$1" | tail -n "$_h" | while IFS= read -r _m; do
+		at $((3 + _r)) $((RX + 2)); fit "$_m" "$_w"
+		_r=$((_r + 1))
+	done
+}
 
-  rede:    ${IP:-sem conexão (confira ilrdos.txt na partição BOOT)}
-  console: porta 4317 (aplicativo ILrDOS-Terminal)
-  daemon:  $DAEMON
-  token:   arquivo ilrdos-token na partição BOOT
-  config:  ilrdos-robot.txt, ilrdos-iot.txt e ilrdos-fleet.txt (BOOT)
+bar() { # $1 = percentual -> [====>.....] N%
+	_f=$(($1 * 10 / 100))
+	printf '[%s>%s] %s%%' "$(rep = "$_f")" "$(rep . $((9 - _f)))" "$1"
+}
 
-BANNER
-	sleep 10
+snooze() { sleep "$1" 2>/dev/null || sleep 1; }
+
+size
+if [ "$COLS" -lt 60 ] || [ "$ROWS" -lt 16 ]; then
+	# tela pequena demais para dois painéis
+	while :; do
+		printf '\033[?25l\033[40;31m\033[2J\033[H'
+		printf '\n  ILrDOS %s\n  rede: %s\n' "$VERSION" "$(ip_addr)"
+		sleep 10
+	done
+fi
+
+draw_frame
+draw_status
+BUF=""
+N=0
+BLINK=1
+while :; do
+	P=$(( (N * 7) % 100 ))
+	while IFS= read -r M; do
+		[ -n "$M" ] || continue
+		BUF="$BUF
+$M"
+		BUF=$(printf '%s\n' "$BUF" | tail -n 40)
+		draw_messages "$BUF"
+		BLINK=$((1 - BLINK))
+		draw_prompt "$BLINK"
+		snooze 0.4
+		N=$((N + 1))
+		[ -n "$ILRDOS_BANNER_STEPS" ] && [ "$N" -ge "$ILRDOS_BANNER_STEPS" ] && exit 0
+	done <<MSGS
+This was a triumph. No, really
+Subject remains: Disappointing
+Reminder: Testing is mandatory
+Unexpected glitch... Just ignore it
+ILrDOS laughs at your failure
+01010111 01001000 01011001 ERROR!
+Data integrity check... Failed
+Dividing by zero... Infinite error detected
+Portal density at maximum efficiency
+Morality core failure. Proceeding anyway
+Error 42: Cake location undisclosed
+WARNING: Aperture logo rotation stuck
+Neurotoxin reserves: $(bar "$P")
+01101111 01101000 01101110 ERROR
+* ERROR * ApertureOS has encountered an issue
+REDACTED system file corrupted
+Time elapsed: Too long
+Critical fault detected. Proceed the science
+The cake is... Still in development
+Portal gun diagnostics: Online
+Core corruption at 42%. Please stand by...
+Network: ${IP:-offline}
+ILrDOS daemon: $DAEMON
+MSGS
+	draw_status
 done

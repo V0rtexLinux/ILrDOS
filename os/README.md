@@ -9,7 +9,7 @@ Em vez de instalar o ILrDOS sobre o Raspberry Pi OS, esta pasta gera uma **image
 - Raiz **somente leitura** (queda de energia não corrompe o cartão).
 - Primeira inicialização gera o token em `ilrdos-token` na partição **BOOT** (legível no PC com o cartão).
 - Wi-Fi vem de `ilrdos.txt` na partição BOOT (`WIFI_SSID`, `WIFI_PASS`, `WIFI_COUNTRY`), rede 2,4 GHz.
-- O DHCP anuncia o hostname `ilrdos`; o IP também aparece no console HDMI (vermelho/preto).
+- O DHCP anuncia o hostname `ilrdos`; o IP também aparece no console HDMI (terminal de dois painéis, vermelho sobre preto: status à esquerda, mensagens do sistema e logo à direita).
 - `ilrdosd` roda sob `respawn` do init na porta 4317, mesmo protocolo e mesmo `ILrDOS-Terminal.exe`.
 - Sem shell remoto. Para depurar com teclado + HDMI, acrescente `ilrdos.debug` ao `cmdline.txt` da partição BOOT.
 
