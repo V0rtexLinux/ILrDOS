@@ -2,8 +2,8 @@
 #
 # ilrdos-vosk-model — modelo PT-BR pequeno do Vosk (Apache-2.0)
 #
-# Propositalmente SEM arquivo .hash: o Buildroot só avisa ("no hash file") nesse caso,
-# enquanto um .hash sem a linha do arquivo aborta a build. Para fixar a versão, crie
+# Sem .hash no repositório: o workflow gera um (baixa o zip e calcula o SHA-256) e o mostra no resumo da execução.
+# Localmente, sem .hash, o Buildroot só avisa. Para fixar a versão, crie
 # ilrdos-vosk-model.hash com: sha256  <sha256sum do zip>  vosk-model-small-pt-0.3.zip
 #
 ################################################################################

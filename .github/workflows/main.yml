@@ -91,6 +91,29 @@ jobs:
             /home/runner/ilrdos-work/output
           key: ilrdos-full-${{ inputs.buildroot_version }}-${{ steps.proj.outputs.cfg }}
 
+      - name: Gerar o hash do modelo Vosk PT-BR
+        working-directory: ${{ steps.proj.outputs.root }}
+        run: |
+          # O pacote ilrdos-vosk-model não vem com .hash. Se já existir um (você fixou), ele vale; senão, baixa o zip,
+          # calcula o SHA-256 e cria o .hash para esta build (o Buildroot passa a conferir o mesmo arquivo).
+          zip=vosk-model-small-pt-0.3.zip
+          hashfile=os/package/ilrdos-vosk-model/ilrdos-vosk-model.hash
+          if [ -f "$hashfile" ]; then echo "Hash já fixado no repositório:"; cat "$hashfile"; exit 0; fi
+          curl -fSL --retry 5 --retry-delay 5 -o "/tmp/$zip" "https://alphacephei.com/vosk/models/$zip"
+          sum="$(sha256sum "/tmp/$zip" | cut -d' ' -f1)"
+          printf '# Gerado pelo workflow em %s a partir de https://alphacephei.com/vosk/models/%s\nsha256  %s  %s\n' \
+            "$(date -u +%F)" "$zip" "$sum" "$zip" > "$hashfile"
+          cat "$hashfile"
+          {
+            echo "### Hash do modelo Vosk"
+            echo
+            echo "Para fixá-lo no repositório, salve este conteúdo em \`os/package/ilrdos-vosk-model/ilrdos-vosk-model.hash\`:"
+            echo
+            echo '```'
+            cat "$hashfile"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Ativar ccache no Buildroot (só no CI)
         working-directory: ${{ steps.proj.outputs.root }}
         run: |
