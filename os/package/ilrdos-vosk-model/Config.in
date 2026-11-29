@@ -1,0 +1,5 @@
+config BR2_PACKAGE_ILRDOS_VOSK_MODEL
+	bool "ilrdos-vosk-model"
+	help
+	  Modelo Vosk pequeno de português brasileiro (vosk-model-small-pt-0.3),
+	  instalado em /usr/share/ilrdos/models/vosk-pt.

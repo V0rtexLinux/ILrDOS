@@ -1,6 +1,6 @@
 ################################################################################
 #
-# ilrdos-vosk — libvosk pré-compilada (x86_64 ou aarch64) + modelo PT-BR pequeno (Vosk, Apache-2.0)
+# ilrdos-vosk — libvosk pré-compilada (x86_64 ou aarch64) (Vosk, Apache-2.0); o modelo PT-BR está em ilrdos-vosk-model
 #
 ################################################################################
 
@@ -12,7 +12,6 @@ else
 ILRDOS_VOSK_ARCH = aarch64
 endif
 ILRDOS_VOSK_SOURCE = vosk-linux-$(ILRDOS_VOSK_ARCH)-$(ILRDOS_VOSK_VERSION).zip
-ILRDOS_VOSK_EXTRA_DOWNLOADS = https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
 ILRDOS_VOSK_LICENSE = Apache-2.0
 ILRDOS_VOSK_INSTALL_STAGING = YES
 
@@ -35,10 +34,6 @@ endef
 
 define ILRDOS_VOSK_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/libvosk.so $(TARGET_DIR)/usr/lib/libvosk.so
-	mkdir -p $(TARGET_DIR)/usr/share/ilrdos/models
-	cd $(TARGET_DIR)/usr/share/ilrdos/models && \
-		unzip -oq $(ILRDOS_VOSK_DL_DIR)/vosk-model-small-pt-0.3.zip && \
-		rm -rf vosk-pt && mv vosk-model-small-pt-0.3 vosk-pt
 endef
 
 $(eval $(generic-package))

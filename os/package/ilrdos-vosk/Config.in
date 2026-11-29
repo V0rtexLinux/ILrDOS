@@ -3,6 +3,7 @@ config BR2_PACKAGE_ILRDOS_VOSK
 	depends on BR2_x86_64 || BR2_aarch64
 	depends on BR2_INSTALL_LIBSTDCPP
 	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_ILRDOS_VOSK_MODEL
 	help
 	  libvosk pré-compilada (x86_64 ou aarch64) e modelo Vosk pequeno de
 	  português brasileiro, baixados do projeto Vosk durante a build.

@@ -1,5 +1,2 @@
 # Calculado em 2026-11-29 a partir do download oficial (GitHub alphacep/vosk-api v0.3.45).
-# O modelo PT-BR (alphacephei.com) fica sem hash: o Buildroot aborta se um arquivo baixado não aparecer aqui,
-# e "none" declara isso de propósito. Para fixar: sha256sum vosk-model-small-pt-0.3.zip e troque o "none" abaixo.
 sha256  bbdc8ed85c43979f6443142889770ea95cbfbc56cffb5c5dcd73afa875c5fbb2  vosk-linux-x86_64-0.3.45.zip
-none    xxx  vosk-model-small-pt-0.3.zip
