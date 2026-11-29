@@ -13,6 +13,11 @@ ILRDOS_VOSK_MODEL_SITE = https://alphacephei.com/vosk/models
 ILRDOS_VOSK_MODEL_SOURCE = vosk-model-small-pt-$(ILRDOS_VOSK_MODEL_VERSION).zip
 ILRDOS_VOSK_MODEL_LICENSE = Apache-2.0
 
+# O Buildroot não extrai .zip sozinho (o comando sai vazio): extração própria, como no ilrdos-vosk.
+define ILRDOS_VOSK_MODEL_EXTRACT_CMDS
+	unzip -oq $(DL_DIR)/ilrdos-vosk-model/$(ILRDOS_VOSK_MODEL_SOURCE) -d $(@D)
+endef
+
 # O zip traz uma pasta vosk-model-small-pt-0.3/; o Buildroot pode ou não "achatá-la": acha a raiz pelo am/final.mdl.
 define ILRDOS_VOSK_MODEL_INSTALL_TARGET_CMDS
 	src=$$(dirname "$$(dirname "$$(find $(@D) -path '*/am/final.mdl' | head -n1)")") && \
