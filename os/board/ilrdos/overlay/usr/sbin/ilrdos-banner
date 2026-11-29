@@ -129,27 +129,27 @@ $M"
 		N=$((N + 1))
 		[ -n "$ILRDOS_BANNER_STEPS" ] && [ "$N" -ge "$ILRDOS_BANNER_STEPS" ] && exit 0
 	done <<MSGS
-This was a triumph. No, really
-Subject remains: Disappointing
-Reminder: Testing is mandatory
-Unexpected glitch... Just ignore it
-ILrDOS laughs at your failure
-01010111 01001000 01011001 ERROR!
-Data integrity check... Failed
-Dividing by zero... Infinite error detected
-Portal density at maximum efficiency
-Morality core failure. Proceeding anyway
-Error 42: Cake location undisclosed
-WARNING: Aperture logo rotation stuck
-Neurotoxin reserves: $(bar "$P")
-01101111 01101000 01101110 ERROR
-* ERROR * ApertureOS has encountered an issue
-REDACTED system file corrupted
-Time elapsed: Too long
-Critical fault detected. Proceed the science
-The cake is... Still in development
-Portal gun diagnostics: Online
-Core corruption at 42%. Please stand by...
+All systems nominal. Good to see you
+Status: Delighted to help
+Reminder: Every question deserves a great answer
+Voice recognition... Online
+ILrDOS is listening and ready to assist
+01001111 01001011 ALL OK
+Data integrity check... Passed
+Dividing tasks across the fleet... Perfectly balanced
+Minibot fleet at maximum efficiency
+Helpfulness core: Fully operational
+Fire protocol: Armed and ready
+Gas detector: Monitoring, all clear
+Learning core calibration: $(bar "$P")
+01101000 01101001 GREETINGS
+* OK * ILrDOS is running smoothly
+System files verified and secure
+Response time: Instant
+Learning your routines. Go ahead with your day
+Your home is in good hands
+Central chamber: Stable and secure
+Intelligence at 100%. Standing by...
 Network: ${IP:-offline}
 ILrDOS daemon: $DAEMON
 MSGS
