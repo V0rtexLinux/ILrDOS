@@ -42,6 +42,19 @@ O `ilrdosd` também coordena **outros robôs** (aspiradores, esfregões, cortado
 Na BOOT fica `ilrdos-fleet.txt` (exemplo comentado em `board/ilrdos/ilrdos-fleet.txt.example`); sem o arquivo, a frota fica vazia
 e nada muda. Terminal: `fleet list|status [nome]|stop all|<robô|grupo> start|stop|pause|dock`.
 
+## Arduino, ESP32 e placa USB→GPIO
+
+O VAIO não tem GPIO, então o ILrDOS usa USB para falar com o hardware:
+
+- **Arduino / ESP32 (serial):** o kernel traz CDC-ACM (Uno R4, Leonardo, ESP32-S2/S3/C3 com USB nativo) e as pontes CH340/CH341,
+  CP210x, FTDI e PL2303 (Uno/Nano clones, ESP32 DevKit). Aparecem em `/dev/ttyACM*`, `/dev/ttyUSB*` e `/dev/serial/by-id/*`
+  (o `ilrdosd` aceita esses caminhos em `ilrdos-iot.txt`, `ilrdos-fleet.txt` e no fieldbus).
+- **Placa USB→GPIO:** CP2112 e MCP2221A viram `/dev/gpiochipN` (e `/dev/i2c-N`). Ao iniciar, o `ilrdosd` procura esse chip
+  sozinho (`--gpio-chip auto`, o padrão) e então olho, alerta, motores, sonar e sensor de impacto passam a ser reais, usando
+  os números de pino da placa nas chaves `MOTOR_*`, `SONAR_*` etc. Sem placa, continua simulado. Para forçar: `--gpio-chip /dev/gpiochip1`.
+- Cuidado: essas placas são 3,3 V e têm poucos pinos (CP2112: 8). Motores precisam de ponte H externa, nunca direto no pino.
+- Não testado em hardware.
+
 ## Gerar a imagem (Linux, WSL2 ou Docker; ~20 GB livres; a primeira build leva horas)
 
 ```sh

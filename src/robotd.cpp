@@ -8,9 +8,12 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 
+#include <algorithm>
 #include <deque>
+#include <filesystem>
 #include <iomanip>
 #include <unordered_map>
+#include <vector>
 
 #include <ilrdos/autonomy.hpp>
 #include <ilrdos/conversation.hpp>
@@ -349,7 +352,7 @@ struct Options {
     std::string bindAddress{"0.0.0.0"};
     std::string tokenFile{"/etc/ilrdos/token"};
     std::string configFile{"/boot/ilrdos-robot.txt"};
-    std::string gpioChip{"/dev/gpiochip0"};
+    std::string gpioChip{"auto"};
     std::string visionModel{"/usr/share/ilrdos/models/face_detection_yunet_2023mar.onnx"};
     int port{kDefaultPort};
     int cameraIndex{0};
@@ -361,9 +364,35 @@ struct Options {
     int scanInterval{4};
 };
 
+// Placa USB->GPIO (CP2112, MCP2221...) aparece como um gpiochip cujo dispositivo fica sob um hub USB.
+// Devolve o primeiro /dev/gpiochipN desse tipo ("" se não houver).
+std::string findUsbGpioChip() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::vector<std::string> found;
+    for (const auto& e : fs::directory_iterator("/sys/bus/gpio/devices", ec)) {
+        const std::string name = e.path().filename().string();
+        if (name.rfind("gpiochip", 0) != 0) continue;
+        const fs::path real = fs::canonical(e.path(), ec);
+        if (!ec && real.string().find("/usb") != std::string::npos) found.push_back("/dev/" + name);
+    }
+    std::sort(found.begin(), found.end());
+    return found.empty() ? std::string() : found.front();
+}
+
 int pinSetting(const Settings& cfg, const char* key) { return cfg.integer(key, -1, -1, 27); }
 
-int runServer(const Options& o) {
+int runServer(const Options& opts) {
+    Options o = opts;
+    // GPIO: "auto" (ou o chip padrão ausente) procura uma placa USB->GPIO; senão segue simulado.
+    if (o.gpioChip == "auto" || access(o.gpioChip.c_str(), F_OK) != 0) {
+        const std::string usb = findUsbGpioChip();
+        if (!usb.empty()) {
+            std::cerr << "[ILrDOS] Placa USB->GPIO encontrada: " << usb << ".\n";
+            o.gpioChip = usb;
+        }
+    }
+    if (o.gpioChip == "auto") o.gpioChip = "/dev/gpiochip0";
     Settings cfg;
     cfg.load(o.configFile);
     const std::string token = loadToken(o.tokenFile);

@@ -68,7 +68,8 @@ make -C "$BR" O="$OUT" BR2_EXTERNAL="$OS_DIR" linux-configure
 KCFG="$(ls "$OUT"/build/linux-*/.config | head -n1)"
 kmissing=0
 for sym in CONFIG_VFAT_FS CONFIG_USB_VIDEO_CLASS CONFIG_SND_USB_AUDIO CONFIG_SND_HDA_INTEL CONFIG_IWLMVM \
-           CONFIG_FRAMEBUFFER_CONSOLE CONFIG_X86_PKG_TEMP_THERMAL CONFIG_USB_SERIAL_CH341; do
+           CONFIG_FRAMEBUFFER_CONSOLE CONFIG_X86_PKG_TEMP_THERMAL CONFIG_USB_SERIAL_CH341 \
+           CONFIG_USB_ACM CONFIG_USB_SERIAL_CP210X CONFIG_USB_SERIAL_FTDI_SIO CONFIG_GPIO_CDEV CONFIG_HID_CP2112 CONFIG_HID_MCP2221; do
   grep -Eq "^$sym=[ym]" "$KCFG" || { echo "FALTA no kernel: $sym"; kmissing=1; }
 done
 (( kmissing == 0 )) || die "opções do kernel descartadas (veja board/ilrdos/linux.fragment); rode: make -C $BR O=$OUT BR2_EXTERNAL=$OS_DIR linux-menuconfig"
