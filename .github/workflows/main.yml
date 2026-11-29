@@ -1,6 +1,6 @@
 name: Build ILrDOS OS image
 
-# Gera a imagem de cartão SD (Buildroot) do ILrDOS para Raspberry Pi Zero 2 W.
+# Gera a imagem de disco UEFI (Buildroot, x86_64) do ILrDOS para notebook (VAIO): ILrDOS-<versão>-x86_64.img.xz.
 # A primeira build leva horas; o cache de downloads/ccache acelera as seguintes.
 on:
   workflow_dispatch:
@@ -28,8 +28,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ILRDOS_WORK: /mnt/ilrdos-work
-  CCACHE_DIR: /mnt/ilrdos-ccache
+  ILRDOS_WORK: /home/runner/ilrdos-work
+  CCACHE_DIR: /home/runner/ilrdos-ccache
 
 jobs:
   build:
@@ -45,7 +45,7 @@ jobs:
       - name: Localizar o projeto (pasta que contém os/build.sh)
         id: proj
         env:
-          CFG_HASH: ${{ hashFiles('**/os/configs/*.fragment', '**/os/package/**/*.mk', '**/os/package/**/Config.in', '**/os/external.*', '**/os/Config.in', '**/os/merge-defconfig.sh', '**/os/board/**/post-build.sh', '**/os/board/**/pre-image.sh') }}
+          CFG_HASH: ${{ hashFiles('**/os/configs/*.fragment', '**/os/package/**/*.mk', '**/os/package/**/Config.in', '**/os/external.*', '**/os/Config.in', '**/os/merge-defconfig.sh', '**/os/board/**/post-build.sh', '**/os/board/**/post-image.sh', '**/os/board/ilrdos/linux.fragment', '**/os/board/ilrdos/grub.cfg', '**/os/board/ilrdos/genimage-efi.cfg') }}
         run: |
           script="$(find . -maxdepth 3 -path '*/os/build.sh' -not -path './.git/*' | head -n1)"
           [ -n "$script" ] || { echo "os/build.sh não encontrado"; exit 1; }
@@ -57,11 +57,10 @@ jobs:
 
       - name: Liberar espaço em disco e preparar diretórios
         run: |
-          # apagar em segundo plano: a limpeza roda junto com o apt/cache em vez de atrasar a build
-          (sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &)
-          sudo mkdir -p "$ILRDOS_WORK" "$CCACHE_DIR"
-          sudo chown -R "$USER:$(id -gn)" "$ILRDOS_WORK" "$CCACHE_DIR"
-          df -h / /mnt
+          # a build x86_64 (kernel + OpenCV + toolchain) passa de 15 GB: libera o disco / e trabalha nele (o /mnt tem só ~14 GB)
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          mkdir -p "$ILRDOS_WORK" "$CCACHE_DIR"
+          df -h /
 
       - name: Instalar dependências do Buildroot
         run: |
@@ -75,8 +74,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            /mnt/ilrdos-work/dl
-            /mnt/ilrdos-ccache
+            /home/runner/ilrdos-work/dl
+            /home/runner/ilrdos-ccache
           key: ilrdos-os-${{ github.run_id }}
           restore-keys: |
             ilrdos-os-
@@ -88,8 +87,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            /mnt/ilrdos-work/buildroot-*
-            /mnt/ilrdos-work/output
+            /home/runner/ilrdos-work/buildroot-*
+            /home/runner/ilrdos-work/output
           key: ilrdos-full-${{ inputs.buildroot_version }}-${{ steps.proj.outputs.cfg }}
 
       - name: Ativar ccache no Buildroot (só no CI)
@@ -101,7 +100,7 @@ jobs:
             echo "BR2_CCACHE=y"
             echo "BR2_CCACHE_DIR=\"$CCACHE_DIR\""
             echo "BR2_PER_PACKAGE_DIRECTORIES=y"   # compila vários pacotes em paralelo (usa os 4 núcleos melhor)
-          } >> os/configs/ilrdos_pizero2w.fragment
+          } >> os/configs/ilrdos_x86_64.fragment
 
       - name: Build da imagem
         id: build
@@ -114,7 +113,7 @@ jobs:
         run: |
           [ -n "$BUILDROOT_VERSION" ] || unset BUILDROOT_VERSION
           [ -n "$BUILDROOT_SHA256" ]  || unset BUILDROOT_SHA256
-          chmod +x os/build.sh os/merge-defconfig.sh os/board/ilrdos/post-build.sh os/board/ilrdos/pre-image.sh scripts/*.sh
+          chmod +x os/build.sh os/merge-defconfig.sh os/board/ilrdos/post-build.sh os/board/ilrdos/post-image.sh scripts/*.sh
           set -o pipefail
           os/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
           ls -la "$ILRDOS_WORK/dist"
@@ -125,8 +124,8 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            /mnt/ilrdos-work/dl
-            /mnt/ilrdos-ccache
+            /home/runner/ilrdos-work/dl
+            /home/runner/ilrdos-ccache
           key: ilrdos-os-${{ github.run_id }}
 
       - name: Salvar build completa (incremental)
@@ -134,17 +133,17 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            /mnt/ilrdos-work/buildroot-*
-            /mnt/ilrdos-work/output
+            /home/runner/ilrdos-work/buildroot-*
+            /home/runner/ilrdos-work/output
           key: ilrdos-full-${{ inputs.buildroot_version }}-${{ steps.proj.outputs.cfg }}
 
       - name: Enviar imagem como artefato
         uses: actions/upload-artifact@v4
         with:
-          name: ILrDOS-${{ steps.proj.outputs.version }}-pizero2w
+          name: ILrDOS-${{ steps.proj.outputs.version }}-x86_64
           path: |
-            /mnt/ilrdos-work/dist/*.img.xz
-            /mnt/ilrdos-work/dist/*.sha256
+            /home/runner/ilrdos-work/dist/*.img.xz
+            /home/runner/ilrdos-work/dist/*.sha256
           if-no-files-found: error
           compression-level: 0    # já é .xz
           retention-days: 30
@@ -168,7 +167,7 @@ jobs:
       - name: Baixar artefatos da imagem
         uses: actions/download-artifact@v4
         with:
-          pattern: ILrDOS-*-pizero2w
+          pattern: ILrDOS-*-x86_64
           merge-multiple: true      # tudo direto em dist/, sem subpasta por artefato
           path: dist
 
