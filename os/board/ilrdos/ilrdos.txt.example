@@ -1,5 +1,11 @@
 # ILrDOS - configuração de rede (edite no Windows/Mac/Linux, partição BOOT do cartão SD)
-# Sem aspas. Rede 2,4 GHz (o Pi Zero 2 W não usa 5 GHz).
+# Sem aspas. Rede 2,4 GHz (o Pi Zero 2 W não usa 5 GHz). Senha: 8 a 63 caracteres.
+# Alternativa: coloque um wpa_supplicant.conf na BOOT (formato do Raspberry Pi OS); ele tem prioridade.
 WIFI_SSID=
 WIFI_PASS=
 WIFI_COUNTRY=BR
+# 1 se a rede é oculta
+WIFI_HIDDEN=0
+# 1 liga o SSH (root, só com chave): coloque sua chave pública em authorized_keys na BOOT.
+# Criar um arquivo vazio chamado "ssh" na BOOT tem o mesmo efeito.
+SSH=0

@@ -1,34 +1,107 @@
 #!/bin/sh
-# ILrDOS: conecta ao Wi-Fi usando /boot/ilrdos.txt (WIFI_SSID, WIFI_PASS, WIFI_COUNTRY).
-CONF=/boot/ilrdos.txt
-RUN=/run/ilrdos
+# ILrDOS: conecta ao Wi-Fi (Raspberry Pi Zero 2 W, wpa_supplicant + udhcpc).
+#
+# Fontes de configuração, em ordem de prioridade (partição BOOT, visível no PC):
+#   1) /boot/wpa_supplicant.conf  - formato clássico do Raspberry Pi OS (várias redes, EAP etc.)
+#   2) /boot/ilrdos.txt           - WIFI_SSID, WIFI_PASS, WIFI_COUNTRY, WIFI_HIDDEN
+# Log: /run/ilrdos/wifi.log (e `wpa_cli -p /run/ilrdos/wpa status` no console/SSH).
+CONF="${ILRDOS_CONF:-/boot/ilrdos.txt}"
+WPA_BOOT="${ILRDOS_WPA_BOOT:-/boot/wpa_supplicant.conf}"
+RUN="${ILRDOS_RUN:-/run/ilrdos}"
+LOG="$RUN/wifi.log"
 
-get() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tr -d '\r' | head -n 1; }
+log() { echo "ilrdos-wifi: $*"; echo "$(date +%T 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 
-connect() {
-	modprobe brcmfmac 2>/dev/null
-	i=0
-	while [ ! -d /sys/class/net/wlan0 ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
-	[ -d /sys/class/net/wlan0 ] || { echo "ilrdos-wifi: wlan0 não apareceu"; return 1; }
+# Lê CHAVE=valor: ignora comentários, espaços ao redor, CRLF do Windows e aspas externas.
+get() {
+	sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$CONF" 2>/dev/null | head -n 1 |
+		sed -e 's/\r$//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
 
-	SSID=$(get WIFI_SSID); PASS=$(get WIFI_PASS); COUNTRY=$(get WIFI_COUNTRY)
-	[ -n "$SSID" ] || { echo "ilrdos-wifi: defina WIFI_SSID em ilrdos.txt (partição BOOT)"; return 0; }
+hex() { printf '%s' "$1" | od -An -tx1 | tr -d ' \n'; }
 
+# Primeira interface sem fio (wlan0; outro nome se o cmdline mudar)
+find_wlan() {
+	for d in /sys/class/net/*/wireless; do
+		[ -d "$d" ] && { basename "$(dirname "$d")"; return 0; }
+	done
+	return 1
+}
+
+# Gera $RUN/wpa.conf. Retorna 0 ok, 1 erro de configuração, 2 nada configurado.
+gen_conf() {
 	mkdir -p "$RUN"; chmod 700 "$RUN"
+	COUNTRY=$(get WIFI_COUNTRY); COUNTRY=${COUNTRY:-BR}
+	if [ -s "$WPA_BOOT" ]; then
+		( umask 077
+		  {
+			grep -q '^[[:space:]]*ctrl_interface=' "$WPA_BOOT" || echo "ctrl_interface=$RUN/wpa"
+			grep -q '^[[:space:]]*country=' "$WPA_BOOT" || echo "country=$COUNTRY"
+			grep -q '^[[:space:]]*ap_scan=' "$WPA_BOOT" || echo "ap_scan=1"
+			tr -d '\r' < "$WPA_BOOT"
+		  } > "$RUN/wpa.conf" )
+		log "usando $WPA_BOOT"
+		return 0
+	fi
+	SSID=$(get WIFI_SSID); PASS=$(get WIFI_PASS); HIDDEN=$(get WIFI_HIDDEN)
+	[ -n "$SSID" ] || { log "defina WIFI_SSID em ilrdos.txt (partição BOOT) ou coloque wpa_supplicant.conf lá"; return 2; }
+	if [ -n "$PASS" ]; then
+		n=${#PASS}
+		if [ "$n" -lt 8 ] || [ "$n" -gt 64 ]; then
+			log "WIFI_PASS inválida: precisa de 8 a 63 caracteres (tem $n)"; return 1
+		fi
+	fi
 	( umask 077
 	  {
 		echo "ctrl_interface=$RUN/wpa"
-		echo "country=${COUNTRY:-BR}"
+		echo "country=$COUNTRY"
+		echo "ap_scan=1"
+		echo "network={"
+		# SSID em hexadecimal: aceita aspas, espaços, acentos e símbolos sem escapar
+		echo "	ssid=$(hex "$SSID")"
+		[ "$HIDDEN" = 1 ] && echo "	scan_ssid=1"
 		if [ -n "$PASS" ]; then
-			wpa_passphrase "$SSID" "$PASS" | sed '/#psk/d' || exit 1
+			echo "	psk=\"$PASS\""
+			echo "	key_mgmt=WPA-PSK SAE"    # WPA2 e WPA3 (roteador misto ou só WPA3)
+			echo "	ieee80211w=1"
 		else
-			printf 'network={\n\tssid="%s"\n\tkey_mgmt=NONE\n}\n' "$SSID"
+			echo "	key_mgmt=NONE"
 		fi
-	  } > "$RUN/wpa.conf" ) || { echo "ilrdos-wifi: senha inválida (8 a 63 caracteres)"; return 1; }
+		echo "}"
+	  } > "$RUN/wpa.conf" )
+	log "rede \"$SSID\" ($( [ -n "$PASS" ] && echo protegida || echo aberta )), país $COUNTRY"
+	return 0
+}
 
-	ip link set wlan0 up 2>/dev/null || ifconfig wlan0 up
-	wpa_supplicant -B -i wlan0 -c "$RUN/wpa.conf" -P "$RUN/wpa.pid"
-	udhcpc -i wlan0 -b -x hostname:ilrdos -p "$RUN/udhcpc.pid" >/dev/null 2>&1
+connect() {
+	mkdir -p "$RUN"; chmod 700 "$RUN"
+	: > "$LOG"
+	gen_conf; rc=$?
+	[ "$rc" -eq 0 ] || return 0
+
+	modprobe brcmfmac 2>/dev/null
+	# rádio liberado (rfkill por software costuma estar bloqueado até definir o país)
+	for f in /sys/class/rfkill/*/soft; do [ -w "$f" ] && echo 0 > "$f"; done 2>/dev/null
+
+	IF=""; i=0
+	while [ -z "$IF" ] && [ "$i" -lt 40 ]; do IF=$(find_wlan) || { sleep 1; i=$((i + 1)); }; done
+	[ -n "$IF" ] || { log "nenhuma placa Wi-Fi apareceu (firmware brcmfmac ausente?). Veja: dmesg | grep brcmfmac"; return 1; }
+	echo "$IF" > "$RUN/wlan"
+
+	ip link set "$IF" up 2>/dev/null || ifconfig "$IF" up
+	wpa_supplicant -B -D nl80211,wext -i "$IF" -c "$RUN/wpa.conf" -f "$RUN/wpa.log" -P "$RUN/wpa.pid" \
+		|| { log "wpa_supplicant não iniciou (veja $RUN/wpa.log)"; return 1; }
+
+	# espera a associação (carrier=1) por até 30 s antes de pedir IP
+	i=0
+	while [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" != 1 ] && [ "$i" -lt 30 ]; do sleep 1; i=$((i + 1)); done
+	[ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ] \
+		&& log "associado ao ponto de acesso" \
+		|| log "ainda sem associação (SSID/senha errados, 5 GHz ou fora de alcance?). Veja $RUN/wpa.log"
+
+	udhcpc -i "$IF" -b -t 8 -T 3 -A 5 -x hostname:ilrdos -p "$RUN/udhcpc.pid" >/dev/null 2>&1
+	ip=$(ip -4 addr show "$IF" 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n 1)
+	[ -n "$ip" ] && log "IP $ip em $IF" || log "sem IP ainda; o udhcpc continua tentando"
 }
 
 case "$1" in
@@ -38,5 +111,6 @@ case "$1" in
 		[ -f "$RUN/wpa.pid" ] && kill "$(cat "$RUN/wpa.pid")" 2>/dev/null
 		;;
 	restart) "$0" stop; "$0" start ;;
-	*) echo "Uso: $0 {start|stop|restart}"; exit 1 ;;
+	gen) gen_conf ;;      # só gera $RUN/wpa.conf (teste/diagnóstico)
+	*) echo "Uso: $0 {start|stop|restart|gen}"; exit 1 ;;
 esac

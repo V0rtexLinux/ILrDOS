@@ -15,8 +15,12 @@ INITTAB
 
 chmod 0755 "$TARGET_DIR/etc/init.d/S10ilrdos-boot" \
            "$TARGET_DIR/etc/init.d/S35ilrdos-wifi" \
+           "$TARGET_DIR/etc/init.d/S36ilrdos-ssh" \
            "$TARGET_DIR/usr/libexec/ilrdos/run-daemon" \
            "$TARGET_DIR/usr/sbin/ilrdos-banner"
+
+# O S50dropbear do Buildroot sobe com senha: o ILrDOS usa o S36ilrdos-ssh (só chave, opcional)
+rm -f "$TARGET_DIR/etc/init.d/S50dropbear"
 
 echo "$VERSION" > "$TARGET_DIR/etc/ilrdos-release"
 cat > "$TARGET_DIR/etc/os-release" <<OSREL

@@ -1,0 +1,8 @@
+# Renomeie para wpa_supplicant.conf (partição BOOT) para usar em vez de ilrdos.txt.
+# ctrl_interface, country e ap_scan são acrescentados se faltarem.
+country=BR
+network={
+	ssid="NOME-DA-REDE"
+	psk="SENHA-DA-REDE"
+	key_mgmt=WPA-PSK
+}

@@ -1,0 +1,41 @@
+#!/bin/sh
+# ILrDOS: SSH (dropbear) opcional, só com chave pública (sem senha).
+# Ativa se existir /boot/ssh (arquivo vazio, como no Raspberry Pi OS) ou SSH=1 em ilrdos.txt.
+# Chaves autorizadas: /boot/authorized_keys (uma chave pública por linha). Usuário: root.
+CONF=/boot/ilrdos.txt
+RUN=/run/ilrdos
+SSHDIR=$RUN/ssh
+HOSTKEY=/boot/ssh_host_ed25519_key
+
+enabled() {
+	[ -e /boot/ssh ] && return 0
+	sed -n 's/^[[:space:]]*SSH[[:space:]]*=[[:space:]]*//p' "$CONF" 2>/dev/null | tr -d '\r ' | head -n 1 | grep -qx 1
+}
+
+start() {
+	enabled || return 0
+	[ -s /boot/authorized_keys ] || { echo "ilrdos-ssh: SSH ligado, mas falta /boot/authorized_keys (chave pública)"; return 1; }
+	mkdir -p "$SSHDIR"; chmod 700 "$SSHDIR"
+	tr -d '\r' < /boot/authorized_keys > "$SSHDIR/authorized_keys"; chmod 600 "$SSHDIR/authorized_keys"
+	# chave do host persistente na partição BOOT: o aviso de "host mudou" não volta a cada boot
+	if [ ! -s "$HOSTKEY" ]; then
+		mount -o remount,rw /boot && {
+			dropbearkey -t ed25519 -f "$HOSTKEY" >/dev/null 2>&1
+			sync; mount -o remount,ro /boot
+		}
+	fi
+	[ -s "$HOSTKEY" ] || HOSTKEY=$SSHDIR/host_key   # sem escrita na BOOT: chave temporária
+	[ -s "$HOSTKEY" ] || dropbearkey -t ed25519 -f "$HOSTKEY" >/dev/null 2>&1
+	# -s: sem senha; -D: pasta com authorized_keys (rootfs é somente leitura)
+	dropbear -s -D "$SSHDIR" -r "$HOSTKEY" -p 22 -P "$RUN/dropbear.pid" \
+		&& echo "ilrdos-ssh: ouvindo na porta 22 (root, só chave)"
+}
+
+stop() { [ -f "$RUN/dropbear.pid" ] && kill "$(cat "$RUN/dropbear.pid")" 2>/dev/null; }
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	*) echo "Uso: $0 {start|stop|restart}"; exit 1 ;;
+esac

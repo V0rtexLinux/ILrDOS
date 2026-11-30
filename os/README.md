@@ -8,7 +8,10 @@ Em vez de instalar o ILrDOS sobre o Raspberry Pi OS, esta pasta gera uma **image
 - Kernel Linux 64-bit + firmware Wi-Fi do Zero 2 W + OpenCV (YuNet) + `ilrdosd` compilado para o Pi.
 - Raiz **somente leitura** (queda de energia não corrompe o cartão).
 - Primeira inicialização gera o token em `ilrdos-token` na partição **BOOT** (legível no PC com o cartão).
-- Wi-Fi vem de `ilrdos.txt` na partição BOOT (`WIFI_SSID`, `WIFI_PASS`, `WIFI_COUNTRY`), rede 2,4 GHz.
+- Wi-Fi vem de `ilrdos.txt` na partição BOOT (`WIFI_SSID`, `WIFI_PASS`, `WIFI_COUNTRY`, `WIFI_HIDDEN`), rede 2,4 GHz.
+  Alternativa no estilo Raspberry Pi OS antigo: um `wpa_supplicant.conf` na BOOT (tem prioridade; veja `wpa_supplicant.conf.example`).
+  Diagnóstico: `/run/ilrdos/wifi.log` e `/run/ilrdos/wpa.log`; `wpa_cli -p /run/ilrdos/wpa status`.
+- SSH (opcional, root, **só com chave**): crie um arquivo vazio `ssh` na BOOT (ou `SSH=1` no `ilrdos.txt`) e coloque sua chave pública em `authorized_keys` na BOOT. Depois: `ssh root@<IP>`. A chave do host é guardada na BOOT para o aviso de fingerprint não mudar a cada boot.
 - O DHCP anuncia o hostname `ilrdos`; o IP também aparece no console HDMI (terminal de dois painéis, vermelho sobre preto: status à esquerda, mensagens do sistema e logo à direita).
 - `ilrdosd` roda sob `respawn` do init na porta 4317, mesmo protocolo e mesmo `ILrDOS-Terminal.exe`.
 - Sem shell remoto. Para depurar com teclado + HDMI, acrescente `ilrdos.debug` ao `cmdline.txt` da partição BOOT.
