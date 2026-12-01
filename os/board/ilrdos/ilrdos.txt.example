@@ -6,6 +6,7 @@ WIFI_PASS=
 WIFI_COUNTRY=BR
 # 1 se a rede é oculta
 WIFI_HIDDEN=0
+# WIFI_WPA3=1  # só se o roteador for exclusivamente WPA3 (o padrão é WPA2-PSK)
 # 1 liga o SSH (root, só com chave): coloque sua chave pública em authorized_keys na BOOT.
 # Criar um arquivo vazio chamado "ssh" na BOOT tem o mesmo efeito.
 SSH=0

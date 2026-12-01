@@ -61,9 +61,19 @@ gen_conf() {
 		echo "	ssid=$(hex "$SSID")"
 		[ "$HIDDEN" = 1 ] && echo "	scan_ssid=1"
 		if [ -n "$PASS" ]; then
-			echo "	psk=\"$PASS\""
-			echo "	key_mgmt=WPA-PSK SAE"    # WPA2 e WPA3 (roteador misto ou só WPA3)
-			echo "	ieee80211w=1"
+			# PSK de 64 hex via wpa_passphrase: aceita aspas, barras e símbolos na senha
+			PSK=$(wpa_passphrase "$SSID" "$PASS" 2>/dev/null | sed -n 's/^[[:space:]]*psk=\([0-9a-f]\{64\}\)$/\1/p')
+			if [ -n "$PSK" ]; then printf '\tpsk=%s\n' "$PSK"; else printf '\tpsk="%s"\n' "$PASS"; fi
+			# O BCM43436 do Zero 2 W não faz SAE (WPA3) de forma confiável e o PMF travava a
+			# associação em roteadores WPA2/WPA3 mistos: padrão é WPA2-PSK puro, PMF desligado.
+			# WIFI_WPA3=1 em ilrdos.txt reativa SAE (só se o roteador for exclusivamente WPA3).
+			if [ "$(get WIFI_WPA3)" = 1 ]; then
+				echo "	key_mgmt=SAE WPA-PSK"
+				echo "	ieee80211w=1"
+			else
+				echo "	key_mgmt=WPA-PSK"
+				echo "	ieee80211w=0"
+			fi
 		else
 			echo "	key_mgmt=NONE"
 		fi
