@@ -10,7 +10,7 @@ if ! command -v python3 >/dev/null || ! python3 -m venv --help >/dev/null 2>&1 |
    ! test -f /usr/include/portaudio.h ||
    ! test -f /usr/include/alsa/asoundlib.h || ! command -v espeak >/dev/null ||
    ! command -v aplay >/dev/null || ! command -v wget >/dev/null || ! command -v unzip >/dev/null; then
-  echo "Instale as dependências: sudo apt update && sudo apt install -y python3-venv portaudio19-dev libasound2-dev espeak alsa-utils wget unzip"
+  echo "Instale as dependências: sudo apt update && sudo apt install -y python3-venv portaudio19-dev libasound2-dev espeak alsa-utils gpiod wget unzip"
   exit 1
 fi
 
@@ -38,6 +38,8 @@ fi
 "${VOICE_HOME}/venv/bin/pip" install --disable-pip-version-check -r "${ROOT}/voice/requirements.txt"
 sudo install -m 0755 -o "$ROBOT_USER" -g "$ROBOT_GROUP" \
   "${ROOT}/voice/ilrdos_voice.py" "${VOICE_HOME}/ilrdos_voice.py"
+sudo install -m 0644 -o "$ROBOT_USER" -g "$ROBOT_GROUP" \
+  "${ROOT}/voice/ilrdos_pain.py" "${VOICE_HOME}/ilrdos_pain.py"
 sudo install -m 0644 -o "$ROBOT_USER" -g "$ROBOT_GROUP" \
   "${ROOT}/voice/requirements.txt" "${VOICE_HOME}/requirements.txt"
 sudo install -m 0644 "${ROOT}/models/silero_vad_16k_op15.onnx" \
